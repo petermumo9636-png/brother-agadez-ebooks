@@ -1,0 +1,370 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+
+body {
+    font-family: Arial, sans-serif;
+
+    background: #f4f5f7;
+
+    color: #15191e;
+
+    line-height: 1.7;
+}
+
+
+/* HEADER */
+
+.header {
+
+    background: #101820;
+
+    color: white;
+
+    text-align: center;
+
+    padding: 35px 15px;
+
+}
+
+.header h1 {
+
+    font-size: 30px;
+
+    margin-bottom: 5px;
+
+}
+
+.header p {
+
+    color: #d4af37;
+
+    font-size: 16px;
+
+}
+
+
+/* HERO */
+
+.hero {
+
+    text-align: center;
+
+    padding: 55px 20px;
+
+}
+
+.hero h2 {
+
+    font-size: 30px;
+
+    margin-bottom: 15px;
+
+}
+
+.hero p {
+
+    font-size: 19px;
+
+    color: #777;
+
+}
+
+
+/* COUNTRY SECTION */
+
+.country-section {
+
+    background: white;
+
+    max-width: 650px;
+
+    margin: 10px auto 40px;
+
+    padding: 25px;
+
+    text-align: center;
+
+    border-radius: 15px;
+
+    box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+
+}
+
+.country-section h3 {
+
+    font-size: 21px;
+
+    margin-bottom: 10px;
+
+}
+
+#currencyMessage {
+
+    color: #777;
+
+    margin-bottom: 15px;
+
+}
+
+
+#manualCountryBtn {
+
+    background: #101820;
+
+    color: white;
+
+    border: none;
+
+    padding: 13px 25px;
+
+    border-radius: 8px;
+
+    font-size: 16px;
+
+    cursor: pointer;
+
+    margin: 10px;
+
+}
+
+
+#countrySelectBox {
+
+    margin-top: 15px;
+
+}
+
+
+#countrySelect {
+
+    width: 100%;
+
+    max-width: 350px;
+
+    padding: 15px;
+
+    border: 1px solid #ccc;
+
+    border-radius: 8px;
+
+    font-size: 16px;
+
+    background: white;
+
+}
+
+
+/* BOOK COLLECTION */
+
+.books-container {
+
+    display: grid;
+
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(280px, 1fr)
+    );
+
+    gap: 30px;
+
+    max-width: 1200px;
+
+    margin: auto;
+
+    padding: 20px;
+
+}
+
+
+/* BOOK CARDS */
+
+.book-card {
+
+    background: white;
+
+    padding: 30px;
+
+    border-radius: 22px;
+
+    text-align: center;
+
+    box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+
+    transition: transform 0.3s ease;
+
+}
+
+
+.book-card:hover {
+
+    transform: translateY(-5px);
+
+}
+
+
+/* BOOK IMAGES */
+
+.book-image {
+
+    width: 100%;
+
+    height: 350px;
+
+    object-fit: contain;
+
+    border-radius: 8px;
+
+    margin-bottom: 20px;
+
+}
+
+
+.book-card h2 {
+
+    font-size: 24px;
+
+    margin-bottom: 20px;
+
+}
+
+
+.book-card p {
+
+    font-size: 17px;
+
+    color: #666;
+
+    margin-bottom: 25px;
+
+    min-height: 110px;
+
+}
+
+
+/* PRICE */
+
+.price {
+
+    font-size: 23px;
+
+    font-weight: bold;
+
+    color: #b28b20;
+
+    margin: 25px 0;
+
+}
+
+
+/* BUY BUTTON */
+
+.buy-button {
+
+    width: 100%;
+
+    padding: 18px;
+
+    background: #101820;
+
+    color: white;
+
+    border: none;
+
+    border-radius: 10px;
+
+    font-size: 19px;
+
+    font-weight: bold;
+
+    cursor: pointer;
+
+    transition: 0.3s;
+
+}
+
+
+.buy-button:hover {
+
+    background: #d4af37;
+
+    color: #101820;
+
+}
+
+
+/* FOOTER */
+
+footer {
+
+    background: #101820;
+
+    color: white;
+
+    text-align: center;
+
+    padding: 35px 15px;
+
+    margin-top: 50px;
+
+}
+
+
+footer h3 {
+
+    color: #d4af37;
+
+    margin-bottom: 10px;
+
+}
+
+
+footer p {
+
+    font-size: 14px;
+
+    margin: 5px;
+
+}
+
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 600px) {
+
+    .hero h2 {
+
+        font-size: 25px;
+
+    }
+
+    .hero p {
+
+        font-size: 16px;
+
+    }
+
+    .books-container {
+
+        grid-template-columns: 1fr;
+
+        padding: 15px;
+
+    }
+
+    .book-card {
+
+        padding: 25px 20px;
+
+    }
+
+    .book-image {
+
+        height: 320px;
+
+    }
+
+}

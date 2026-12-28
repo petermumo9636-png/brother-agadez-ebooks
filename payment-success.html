@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Confirmation | Brother Agadez Ebooks</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <main style="text-align:center; padding:60px 20px;">
+
+        <h1>Brother Agadez Ebooks</h1>
+
+        <h2 id="status">Verifying your payment...</h2>
+
+        <p id="message">
+            Please wait while PayPal confirms your payment.
+        </p>
+
+        <a href="index.html">Return to Store</a>
+
+    </main>
+
+    <script>
+    async function verifyPayment() {
+
+        const params = new URLSearchParams(
+            window.location.search
+        );
+
+        const orderID = params.get("token");
+
+        const status = document.getElementById("status");
+        const message = document.getElementById("message");
+
+        if (!orderID) {
+            status.textContent = "Payment Not Verified";
+            message.textContent = "No PayPal order ID was received.";
+            return;
+        }
+
+        try {
+
+            const response = await fetch(
+                "/.netlify/functions/capture-payment",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        orderID: orderID
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.error || "Payment verification failed."
+                );
+            }
+
+            status.textContent = "Payment Successful!";
+
+            message.textContent =
+                "Your PayPal payment has been confirmed. " +
+                "Please wait for secure ebook delivery to be activated.";
+
+        } catch (error) {
+
+            status.textContent = "Payment Verification Failed";
+
+            message.textContent = error.message;
+
+        }
+
+    }
+
+    verifyPayment();
+    </script>
+
+</body>
+</html>
