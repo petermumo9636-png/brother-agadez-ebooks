@@ -1,10 +1,7 @@
 // ==========================================
 // BROTHER AGADEZ EBOOKS
-// PAYPAL PAYMENT CREATION
+// CLEARQO PAYMENT CREATION
 // ==========================================
-
-
-// BOOK COLLECTION
 
 const BOOKS = {
     "better-man": "From a Man to a Better Man",
@@ -13,79 +10,50 @@ const BOOKS = {
     "power-within": "The Power Is Within"
 };
 
-
-// ==========================================
-// COUNTRY PRICES
-// These must match script.js
-// ==========================================
-
 const COUNTRY_PRICES = {
-
-    KE: { currency: "KES", price: 100 },
-    UG: { currency: "UGX", price: 3342.98 },
-    BI: { currency: "BIF", price: 2306.75 },
-    TZ: { currency: "TZS", price: 2114.53 },
-    NG: { currency: "NGN", price: 1150.75 },
-    KM: { currency: "KMF", price: 354.27 },
-    LS: { currency: "LSL", price: 13.61 },
-
-    US: { currency: "USD", price: 10 },
-    GB: { currency: "GBP", price: 10.60 },
-    DE: { currency: "EUR", price: 10.72 },
-    FR: { currency: "EUR", price: 10.72 },
-    IT: { currency: "EUR", price: 10.72 },
-    ES: { currency: "EUR", price: 10.72 },
-
-    SG: { currency: "SGD", price: 10 },
-    CA: { currency: "CAD", price: 10.11 },
-    AU: { currency: "AUD", price: 10.19 },
-    CN: { currency: "CNY", price: 18.15 },
-    JP: { currency: "JPY", price: 200.73 },
-
-    LA: { currency: "LAK", price: 17409.68 },
-    UZ: { currency: "UZS", price: 9386.91 },
-    KH: { currency: "KHR", price: 3124.39 },
-    KR: { currency: "KRW", price: 1035.35 },
-    KZ: { currency: "KZT", price: 358.84 },
-    LK: { currency: "LKR", price: 256.29 },
-    IN: { currency: "INR", price: 90.85 },
-    KG: { currency: "KGS", price: 67.24 },
-    TR: { currency: "TRY", price: 39.34 },
-    UA: { currency: "UAH", price: 34.86 },
-    UY: { currency: "UYU", price: 32.03 },
-    TW: { currency: "TWD", price: 25.37 },
-    MX: { currency: "MXN", price: 15.24 },
-    BO: { currency: "BOB", price: 10.13 },
-    TT: { currency: "TTD", price: 5.22 },
-    BR: { currency: "BRL", price: 9.39 },
-    BA: { currency: "BAM", price: 8.10 },
-    BG: { currency: "BGN", price: 5.00 },
-    AZ: { currency: "AZN", price: 5.30 },
-    BN: { currency: "BND", price: 9.00 },
-    BH: { currency: "BHD", price: 10 },
-    KW: { currency: "KWD", price: 10 }
-
+    KE: ["KES", 100],
+    UG: ["UGX", 3342.98],
+    BI: ["BIF", 2306.75],
+    TZ: ["TZS", 2114.53],
+    NG: ["NGN", 1150.75],
+    KM: ["KMF", 354.27],
+    LS: ["LSL", 13.61],
+    US: ["USD", 10],
+    GB: ["GBP", 10.60],
+    DE: ["EUR", 10.72],
+    FR: ["EUR", 10.72],
+    IT: ["EUR", 10.72],
+    ES: ["EUR", 10.72],
+    SG: ["SGD", 10],
+    CA: ["CAD", 10.11],
+    AU: ["AUD", 10.19],
+    CN: ["CNY", 18.15],
+    JP: ["JPY", 200.73],
+    LA: ["LAK", 17409.68],
+    UZ: ["UZS", 9386.91],
+    KH: ["KHR", 3124.39],
+    KR: ["KRW", 1035.35],
+    KZ: ["KZT", 358.84],
+    LK: ["LKR", 256.29],
+    IN: ["INR", 90.85],
+    KG: ["KGS", 67.24],
+    TR: ["TRY", 39.34],
+    UA: ["UAH", 34.86],
+    UY: ["UYU", 32.03],
+    TW: ["TWD", 25.37],
+    MX: ["MXN", 15.24],
+    BO: ["BOB", 10.13],
+    TT: ["TTD", 5.22],
+    BR: ["BRL", 9.39],
+    BA: ["BAM", 8.10],
+    BG: ["BGN", 5],
+    AZ: ["AZN", 5.30],
+    BN: ["BND", 9],
+    BH: ["BHD", 10],
+    KW: ["KWD", 10]
 };
 
-
-// ==========================================
-// PAYPAL CONFIGURATION
-// ==========================================
-
-const PAYPAL_ENV = process.env.PAYPAL_ENV || "sandbox";
-
-const PAYPAL_API =
-    PAYPAL_ENV === "live"
-        ? "https://api-m.paypal.com"
-        : "https://api-m.sandbox.paypal.com";
-
-
-// ==========================================
-// RESPONSE HELPER
-// ==========================================
-
-function response(statusCode, data) {
-
+function respond(statusCode, data) {
     return {
         statusCode,
         headers: {
@@ -96,266 +64,180 @@ function response(statusCode, data) {
         },
         body: JSON.stringify(data)
     };
-
 }
-
-
-// ==========================================
-// MAIN PAYMENT FUNCTION
-// ==========================================
 
 exports.handler = async (event) => {
 
     if (event.httpMethod === "OPTIONS") {
-        return response(200, {});
+        return respond(200, {});
     }
 
     if (event.httpMethod !== "POST") {
-        return response(405, {
+        return respond(405, {
             success: false,
             error: "Method not allowed"
         });
     }
 
-
     try {
 
-        // CHECK PAYPAL CREDENTIALS
+        const apiKey = process.env.CLEARQO_API_KEY;
+        const supabaseUrl = process.env.SUPABASE_URL;
+        const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-        const clientId = process.env.PAYPAL_CLIENT_ID;
-        const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
-
-        if (!clientId || !clientSecret) {
-            throw new Error("PayPal credentials are missing");
+        if (!apiKey || !supabaseUrl || !supabaseKey) {
+            throw new Error("Payment configuration is incomplete.");
         }
 
+        const input = JSON.parse(event.body || "{}");
 
-        // READ CUSTOMER REQUEST
-
-        const requestData = JSON.parse(event.body || "{}");
-
-        const countryCode =
-            String(requestData.countryCode || "")
-                .toUpperCase();
-
-        const bookId = requestData.bookId;
-
-
-        // VALIDATE BOOK
+        const bookId = String(input.bookId || "");
+        const countryCode = String(
+            input.countryCode || "OTHER"
+        ).toUpperCase();
 
         if (!BOOKS[bookId]) {
-
-            return response(400, {
+            return respond(400, {
                 success: false,
-                error: "Invalid book selected"
+                error: "Invalid book selected."
             });
-
         }
 
+        const selected = COUNTRY_PRICES[countryCode] ||
+            ["USD", 10];
 
-        // GET COUNTRY PRICE
+        const currency = selected[0];
+        const localPrice = selected[1];
 
-        const selectedPrice = COUNTRY_PRICES[countryCode];
-
-        let currency;
-        let localPrice;
-
-        if (selectedPrice) {
-
-            currency = selectedPrice.currency;
-            localPrice = selectedPrice.price;
-
-        } else {
-
-            currency = "USD";
-            localPrice = 10;
-
-        }
-
-
-        // ==================================
-        // CONVERT LOCAL PRICE TO USD
-        // ==================================
+        // Convert local price to USD.
 
         const rateResponse = await fetch(
             "https://open.er-api.com/v6/latest/USD"
         );
 
         if (!rateResponse.ok) {
-            throw new Error("Exchange rate service unavailable");
+            throw new Error("Exchange rate service unavailable.");
         }
 
-        const rateData = await rateResponse.json();
+        const rates = await rateResponse.json();
 
-        if (
-            rateData.result !== "success" ||
-            typeof rateData.rates[currency] !== "number"
-        ) {
-            throw new Error("Exchange rate unavailable");
+        const exchangeRate = rates.rates[currency];
+
+        if (!Number.isFinite(exchangeRate) ||
+            exchangeRate <= 0) {
+            throw new Error("Currency conversion unavailable.");
         }
 
-
-        const exchangeRate = rateData.rates[currency];
-
-        const usdAmount =
-            Number((localPrice / exchangeRate).toFixed(2));
-
-
-        if (
-            !Number.isFinite(usdAmount) ||
-            usdAmount <= 0
-        ) {
-            throw new Error("Invalid payment amount");
-        }
-
-
-        // ==================================
-        // GET PAYPAL ACCESS TOKEN
-        // ==================================
-
-        const credentials = Buffer.from(
-            `${clientId}:${clientSecret}`
-        ).toString("base64");
-
-
-        const tokenResponse = await fetch(
-            `${PAYPAL_API}/v1/oauth2/token`,
-            {
-                method: "POST",
-
-                headers: {
-                    Authorization: `Basic ${credentials}`,
-                    "Content-Type": "application/x-www-form-urlencoded"
-                },
-
-                body: "grant_type=client_credentials"
-            }
+        const usdAmount = Number(
+            (localPrice / exchangeRate).toFixed(2)
         );
 
-
-        const tokenData = await tokenResponse.json();
-
-
-        if (!tokenResponse.ok) {
-            throw new Error("PayPal authentication failed");
+        if (!Number.isFinite(usdAmount) || usdAmount <= 0) {
+            throw new Error("Invalid payment amount.");
         }
 
+        const orderId = crypto.randomUUID();
 
-        // ==================================
-        // CREATE PAYPAL ORDER
-        // ==================================
+        const siteUrl = process.env.URL;
 
-        const orderResponse = await fetch(
-            `${PAYPAL_API}/v2/checkout/orders`,
+        if (!siteUrl) {
+            throw new Error("Website URL is not configured.");
+        }
+
+        // Create ClearQo invoice.
+
+        const invoiceResponse = await fetch(
+            "https://clearqo.com/wp-json/clearqo/v1/invoices",
             {
                 method: "POST",
 
                 headers: {
-                    Authorization: `Bearer ${tokenData.access_token}`,
+                    "X-Api-Key": apiKey,
                     "Content-Type": "application/json"
                 },
 
                 body: JSON.stringify({
-
-                    intent: "CAPTURE",
-
-                    purchase_units: [
-                        {
-                            description: BOOKS[bookId],
-
-                            custom_id: `${countryCode || "OTHER"}_${bookId}`,
-
-                            amount: {
-                                currency_code: "USD",
-                                value: usdAmount.toFixed(2)
-                            }
-                        }
-                    ],
-
-                    payment_source: {
-                        paypal: {
-                            experience_context: {
-                                brand_name: "Brother Agadez Ebooks",
-                                user_action: "PAY_NOW",
-                                return_url: `${process.env.URL}/payment-success.html`,
-                                cancel_url: `${process.env.URL}/payment-cancelled.html`
-                            }
-                        }
-                    }
-
+                    amount: usdAmount.toFixed(2),
+                    currency: "USD",
+                    order_id: orderId,
+                    description: BOOKS[bookId],
+                    success_url:
+                        `${siteUrl}/payment-success.html`,
+                    cancel_url:
+                        `${siteUrl}/payment-cancelled.html`,
+                    webhook_url:
+                        `${siteUrl}/.netlify/functions/clearqo-webhook`
                 })
-
             }
         );
 
+        const invoice = await invoiceResponse.json();
 
-        const orderData = await orderResponse.json();
-
-
-        if (!orderResponse.ok) {
-
-            console.error("PayPal error:", orderData);
-
+        if (!invoiceResponse.ok) {
+            console.error("ClearQo error:", invoice);
             throw new Error(
-                orderData.message ||
-                "Unable to create PayPal order"
+                invoice.message || "Could not create payment invoice."
             );
-
         }
 
+        if (!invoice.id || !invoice.checkout_url) {
+            throw new Error("Invalid ClearQo invoice response.");
+        }
 
-        // ==================================
-        // GET APPROVAL LINK
-        // ==================================
+        // Save pending purchase in Supabase.
 
-        const approvalLink = orderData.links.find(
-            link =>
-                link.rel === "payer-action" ||
-                link.rel === "approve"
+        const databaseResponse = await fetch(
+            `${supabaseUrl}/rest/v1/ebook_purchases`,
+            {
+                method: "POST",
+
+                headers: {
+                    "apikey": supabaseKey,
+                    "Authorization": `Bearer ${supabaseKey}`,
+                    "Content-Type": "application/json",
+                    "Prefer": "return=minimal"
+                },
+
+                body: JSON.stringify({
+                    book_id: bookId,
+                    country_code: countryCode,
+                    currency: "USD",
+                    amount: usdAmount,
+                    paypal_order_id: invoice.id,
+                    payment_status: "pending"
+                })
+            }
         );
 
+        if (!databaseResponse.ok) {
+            console.error(
+                "Database error:",
+                await databaseResponse.text()
+            );
 
-        if (!approvalLink) {
-            throw new Error("PayPal approval link unavailable");
+            throw new Error(
+                "Could not save purchase. Please try again."
+            );
         }
 
-
-        // ==================================
-        // RETURN PAYMENT INFORMATION
-        // ==================================
-
-        return response(200, {
-
+        return respond(200, {
             success: true,
-
-            orderID: orderData.id,
-
-            approvalUrl: approvalLink.href,
-
-            currency: currency,
-
-            localPrice: localPrice,
-
-            usdAmount: usdAmount,
-
+            orderID: orderId,
+            invoiceID: invoice.id,
+            approvalUrl: invoice.checkout_url,
+            amount: invoice.amount_to_pay,
+            currency: "USDT",
             book: BOOKS[bookId]
-
         });
-
 
     } catch (error) {
 
         console.error("Payment error:", error);
 
-        return response(500, {
-
+        return respond(500, {
             success: false,
-
             error: error.message ||
-                "Payment could not be created"
-
+                "Payment could not be created."
         });
-
     }
-
 };
