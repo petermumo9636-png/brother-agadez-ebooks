@@ -1,7 +1,7 @@
 {
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "brother-agadez-ebooks",
-  "main": "src/index.js",
+  "main": "index.js",
   "compatibility_date": "2026-12-30",
   "assets": {
     "directory": "./",
