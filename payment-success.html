@@ -1,87 +1,121 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html><html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Payment Confirmation | Brother Agadez Ebooks</title>
-    <link rel="stylesheet" href="style.css">
-</head>
+    <title>Payment Successful | Brother Agadez Ebooks</title><style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f4f4f4;
+        text-align: center;
+        padding: 40px 20px;
+        color: #222;
+    }
 
-<body>
+    .container {
+        max-width: 480px;
+        margin: 40px auto;
+        padding: 30px 20px;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 3px 15px rgba(0,0,0,0.08);
+    }
 
-    <main style="text-align:center; padding:60px 20px;">
+    h1 {
+        color: #168447;
+    }
 
-        <h1>Brother Agadez Ebooks</h1>
+    button {
+        background: #168447;
+        color: white;
+        border: none;
+        padding: 15px 25px;
+        border-radius: 7px;
+        font-size: 16px;
+        cursor: pointer;
+        margin-top: 20px;
+    }
 
-        <h2 id="status">Verifying your payment...</h2>
+    button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+    }
 
-        <p id="message">
-            Please wait while PayPal confirms your payment.
-        </p>
+    #message {
+        line-height: 1.6;
+    }
+</style>
 
-        <a href="index.html">Return to Store</a>
+</head><body><div class="container">
+    <h1>Payment Successful!</h1><p id="message">
+    We're checking your payment. Please wait...
+</p>
 
-    </main>
+<a id="downloadLink" hidden>
+    <button type="button">Download Your Ebook</button>
+</a>
 
-    <script>
-    async function verifyPayment() {
+</div><script>
+async function prepareDownload() {
+    const message = document.getElementById("message");
+    const downloadLink = document.getElementById("downloadLink");
 
-        const params = new URLSearchParams(
-            window.location.search
-        );
+    const orderId = new URLSearchParams(
+        window.location.search
+    ).get("order_id");
 
-        const orderID = params.get("token");
+    if (!orderId) {
+        message.textContent =
+            "We couldn't find your purchase reference. Please contact support.";
+        return;
+    }
 
-        const status = document.getElementById("status");
-        const message = document.getElementById("message");
+    message.textContent =
+        "Verifying your payment. Please wait...";
 
-        if (!orderID) {
-            status.textContent = "Payment Not Verified";
-            message.textContent = "No PayPal order ID was received.";
-            return;
-        }
-
+    // Allow time for ClearQo's payment notification to arrive.
+    for (let attempt = 0; attempt < 12; attempt++) {
         try {
-
             const response = await fetch(
-                "/.netlify/functions/capture-payment",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        orderID: orderID
-                    })
-                }
+                "/api/download?order_id=" +
+                encodeURIComponent(orderId),
+                { cache: "no-store" }
             );
 
             const data = await response.json();
 
-            if (!response.ok || !data.success) {
+            if (response.ok && data.success && data.downloadUrl) {
+                message.textContent =
+                    "Thank you for purchasing " +
+                    data.title +
+                    "! Your ebook is ready.";
+
+                downloadLink.href = data.downloadUrl;
+                downloadLink.download = "";
+                downloadLink.hidden = false;
+
+                return;
+            }
+
+            if (response.status !== 403) {
                 throw new Error(
-                    data.error || "Payment verification failed."
+                    data.error || "Download preparation failed."
                 );
             }
 
-            status.textContent = "Payment Successful!";
-
-            message.textContent =
-                "Your PayPal payment has been confirmed. " +
-                "Please wait for secure ebook delivery to be activated.";
-
         } catch (error) {
-
-            status.textContent = "Payment Verification Failed";
-
-            message.textContent = error.message;
-
+            console.error(error);
         }
 
+        message.textContent =
+            "We're waiting for payment confirmation. Please keep this page open.";
+
+        await new Promise(resolve => setTimeout(resolve, 5000));
     }
 
-    verifyPayment();
-    </script>
+    message.textContent =
+        "Payment confirmation is taking longer than expected. Please refresh this page in a few minutes or contact support.";
+}
 
-</body>
+prepareDownload();
+</script></body>
 </html>
