@@ -12,38 +12,38 @@ NG: ["Nigeria", "NGN", 1150.75],
 KM: ["Comoros", "KMF", 354.27],
 LS: ["Lesotho", "LSL", 13.61],
 US: ["United States", "USD", 10],
-GB: ["United Kingdom", "GBP", 10.60],
-DE: ["Germany", "EUR", 10.72],
-FR: ["France", "EUR", 10.72],
-IT: ["Italy", "EUR", 10.72],
-ES: ["Spain", "EUR", 10.72],
-SG: ["Singapore", "SGD", 10],
-CA: ["Canada", "CAD", 10.11],
-AU: ["Australia", "AUD", 10.19],
-CN: ["China", "CNY", 18.15],
-JP: ["Japan", "JPY", 200.73],
-LA: ["Laos", "LAK", 17409.68],
-UZ: ["Uzbekistan", "UZS", 9386.91],
-KH: ["Cambodia", "KHR", 3124.39],
-KR: ["South Korea", "KRW", 1035.35],
-KZ: ["Kazakhstan", "KZT", 358.84],
-LK: ["Sri Lanka", "LKR", 256.29],
-IN: ["India", "INR", 90.85],
-KG: ["Kyrgyzstan", "KGS", 67.24],
-TR: ["Turkey", "TRY", 39.34],
-UA: ["Ukraine", "UAH", 34.86],
-UY: ["Uruguay", "UYU", 32.03],
-TW: ["Taiwan", "TWD", 25.37],
-MX: ["Mexico", "MXN", 15.24],
-BO: ["Bolivia", "BOB", 10.13],
-TT: ["Trinidad and Tobago", "TTD", 5.22],
-BR: ["Brazil", "BRL", 9.39],
-BA: ["Bosnia and Herzegovina", "BAM", 8.10],
-BG: ["Bulgaria", "BGN", 5],
-AZ: ["Azerbaijan", "AZN", 5.30],
-BN: ["Brunei", "BND", 9],
-BH: ["Bahrain", "BHD", 10],
-KW: ["Kuwait", "KWD", 10]
+GB: ["United Kingdom", "USD", 10],
+DE: ["Germany", "USD", 10],
+FR: ["France", "USD", 10],
+IT: ["Italy", "USD", 10],
+ES: ["Spain", "USD", 10],
+SG: ["Singapore", "USD", 10],
+CA: ["Canada", "USD", 10],
+AU: ["Australia", "USD", 10],
+CN: ["China", "USD", 10],
+JP: ["Japan", "USD", 10],
+LA: ["Laos", "USD", 10],
+UZ: ["Uzbekistan", "USD", 10],
+KH: ["Cambodia", "USD", 10],
+KR: ["South Korea", "USD", 10],
+KZ: ["Kazakhstan", "USD", 10],
+LK: ["Sri Lanka", "USD", 10],
+IN: ["India", "USD", 10],
+KG: ["Kyrgyzstan", "USD", 10],
+TR: ["Turkey", "USD", 10],
+UA: ["Ukraine", "USD", 10],
+UY: ["Uruguay", "USD", 10],
+TW: ["Taiwan", "USD", 10],
+MX: ["Mexico", "USD", 10],
+BO: ["Bolivia", "USD", 10],
+TT: ["Trinidad and Tobago", "USD", 10],
+BR: ["Brazil", "USD", 10],
+BA: ["Bosnia and Herzegovina", "USD", 10],
+BG: ["Bulgaria", "USD", 10],
+AZ: ["Azerbaijan", "USD", 10],
+BN: ["Brunei", "USD", 10],
+BH: ["Bahrain", "USD", 10],
+KW: ["Kuwait", "USD", 10]
 };
 
 const books = {
@@ -115,12 +115,18 @@ async function detectCountry() {
 try {
 const response = await fetch("https://ipapi.co/json/");
 if (!response.ok) throw new Error("Detection failed");
-const data = await response.json();
-return data.country_code || null;
+
+    const data = await response.json();
+    return data.country_code || null;
 } catch {
-return null;
+    return null;
 }
+
 }
+
+// ===================================
+// COUNTRY SELECTION
+// ===================================
 
 manualButton.addEventListener("click", () => {
 selectBox.style.display = "block";
@@ -150,7 +156,7 @@ button.textContent = "Creating secure payment...";
 
 try {
     const response = await fetch(
-        "/.netlify/functions/create-payment",
+        "/api/create-payment",
         {
             method: "POST",
             headers: {
@@ -213,8 +219,10 @@ updatePrices("OTHER");
 const savedCountry =
     localStorage.getItem("selectedCountry");
 
-if (savedCountry &&
-    (countryPrices[savedCountry] || savedCountry === "OTHER")) {
+if (
+    savedCountry &&
+    (countryPrices[savedCountry] || savedCountry === "OTHER")
+) {
     countrySelect.value = savedCountry;
     updatePrices(savedCountry);
     return;
