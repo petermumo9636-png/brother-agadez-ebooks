@@ -4,53 +4,55 @@
 // ===================================
 
 const countryPrices = {
-KE: ["Kenya", "KES", 100],
-UG: ["Uganda", "UGX", 3342.98],
-BI: ["Burundi", "BIF", 2306.75],
-TZ: ["Tanzania", "TZS", 2114.53],
-NG: ["Nigeria", "NGN", 1150.75],
-KM: ["Comoros", "KMF", 354.27],
-LS: ["Lesotho", "LSL", 13.61],
-US: ["United States", "USD", 10],
-GB: ["United Kingdom", "USD", 10],
-DE: ["Germany", "USD", 10],
-FR: ["France", "USD", 10],
-IT: ["Italy", "USD", 10],
-ES: ["Spain", "USD", 10],
-SG: ["Singapore", "USD", 10],
-CA: ["Canada", "USD", 10],
-AU: ["Australia", "USD", 10],
-CN: ["China", "USD", 10],
-JP: ["Japan", "USD", 10],
-LA: ["Laos", "USD", 10],
-UZ: ["Uzbekistan", "USD", 10],
-KH: ["Cambodia", "USD", 10],
-KR: ["South Korea", "USD", 10],
-KZ: ["Kazakhstan", "USD", 10],
-LK: ["Sri Lanka", "USD", 10],
-IN: ["India", "USD", 10],
-KG: ["Kyrgyzstan", "USD", 10],
-TR: ["Turkey", "USD", 10],
-UA: ["Ukraine", "USD", 10],
-UY: ["Uruguay", "USD", 10],
-TW: ["Taiwan", "USD", 10],
-MX: ["Mexico", "USD", 10],
-BO: ["Bolivia", "USD", 10],
-TT: ["Trinidad and Tobago", "USD", 10],
-BR: ["Brazil", "USD", 10],
-BA: ["Bosnia and Herzegovina", "USD", 10],
-BG: ["Bulgaria", "USD", 10],
-AZ: ["Azerbaijan", "USD", 10],
-BN: ["Brunei", "USD", 10],
-BH: ["Bahrain", "USD", 10],
-KW: ["Kuwait", "USD", 10]
+  KE: ["Kenya", "KES", 100],
+  UG: ["Uganda", "UGX", 3342.98],
+  BI: ["Burundi", "BIF", 2306.75],
+  TZ: ["Tanzania", "TZS", 2114.53],
+  NG: ["Nigeria", "NGN", 1150.75],
+  KM: ["Comoros", "KMF", 354.27],
+  LS: ["Lesotho", "LSL", 13.61],
+
+  US: ["United States", "USD", 10],
+  GB: ["United Kingdom", "GBP", 10.60],
+  DE: ["Germany", "EUR", 10.72],
+  FR: ["France", "EUR", 10.72],
+  IT: ["Italy", "EUR", 10.72],
+  ES: ["Spain", "EUR", 10.72],
+  SG: ["Singapore", "SGD", 10],
+  CA: ["Canada", "CAD", 10.11],
+  AU: ["Australia", "AUD", 10.19],
+  CN: ["China", "CNY", 18.15],
+  JP: ["Japan", "JPY", 200.73],
+
+  LA: ["Laos", "LAK", 17409.68],
+  UZ: ["Uzbekistan", "UZS", 9386.91],
+  KH: ["Cambodia", "KHR", 3124.39],
+  KR: ["South Korea", "KRW", 1035.35],
+  KZ: ["Kazakhstan", "KZT", 358.84],
+  LK: ["Sri Lanka", "LKR", 256.29],
+  IN: ["India", "INR", 90.85],
+  KG: ["Kyrgyzstan", "KGS", 67.24],
+  TR: ["Turkey", "TRY", 39.34],
+  UA: ["Ukraine", "UAH", 34.86],
+  UY: ["Uruguay", "UYU", 32.03],
+  TW: ["Taiwan", "TWD", 25.37],
+  MX: ["Mexico", "MXN", 15.24],
+  BO: ["Bolivia", "BOB", 10.13],
+  TT: ["Trinidad and Tobago", "TTD", 5.22],
+  BR: ["Brazil", "BRL", 9.39],
+  BA: ["Bosnia and Herzegovina", "BAM", 8.10],
+  BG: ["Bulgaria", "BGN", 5],
+  AZ: ["Azerbaijan", "AZN", 5.30],
+  BN: ["Brunei", "BND", 9],
+  BH: ["Bahrain", "BHD", 10],
+  KW: ["Kuwait", "KWD", 10]
 };
 
 const books = {
-"better-man": "From a Man to a Better Man",
-"attraction-formula": "Attraction Formula",
-"limitless": "Limitless",
-"power-within": "The Power Is Within"
+  "better-man": "From a Man to a Better Man",
+  "attraction-formula": "Attraction Formula",
+  "limitless": "Limitless",
+  "power-within": "The Power Is Within"
 };
 
 const countrySelect = document.getElementById("countrySelect");
@@ -58,82 +60,96 @@ const manualButton = document.getElementById("manualCountryBtn");
 const selectBox = document.getElementById("countrySelectBox");
 const currencyMessage = document.getElementById("currencyMessage");
 
+// Display the exact agreed local price.
 function formatPrice(amount, currency) {
-try {
-return new Intl.NumberFormat("en", {
-style: "currency",
-currency
-}).format(amount);
-} catch {
-return currency + " " + amount;
-}
+  try {
+    return new Intl.NumberFormat("en", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2
+    }).format(amount);
+  } catch {
+    return currency + " " + amount.toFixed(2);
+  }
 }
 
+// Update all displayed ebook prices.
 function updatePrices(countryCode) {
-const country = countryPrices[countryCode] ||
-["Other Countries", "USD", 10];
+  const country = countryPrices[countryCode] ||
+    ["Other Countries", "USD", 10];
 
-const formattedPrice = formatPrice(country[2], country[1]);
+  const formattedPrice = formatPrice(
+    country[2],
+    country[1]
+  );
 
-document.querySelectorAll(".price").forEach(price => {
+  document.querySelectorAll(".price").forEach(price => {
     price.textContent = formattedPrice;
-});
+  });
 
-currencyMessage.textContent =
+  currencyMessage.textContent =
     "Your selected country: " + country[0];
 
-localStorage.setItem(
+  localStorage.setItem(
     "selectedCountry",
     countryPrices[countryCode] ? countryCode : "OTHER"
-);
-
+  );
 }
 
+// Populate country dropdown.
 function populateCountries() {
-countrySelect.innerHTML =
-'<option value="">Select your country</option>';
+  countrySelect.innerHTML =
+    '<option value="">Select your country</option>';
 
-Object.keys(countryPrices)
+  Object.keys(countryPrices)
     .sort((a, b) =>
-        countryPrices[a][0].localeCompare(countryPrices[b][0])
+      countryPrices[a][0].localeCompare(countryPrices[b][0])
     )
     .forEach(code => {
-        const option = document.createElement("option");
-        option.value = code;
-        option.textContent = countryPrices[code][0];
-        countrySelect.appendChild(option);
+      const option = document.createElement("option");
+
+      option.value = code;
+      option.textContent = countryPrices[code][0];
+
+      countrySelect.appendChild(option);
     });
 
-const other = document.createElement("option");
-other.value = "OTHER";
-other.textContent = "Other Countries - USD 10";
-countrySelect.appendChild(other);
+  const other = document.createElement("option");
 
+  other.value = "OTHER";
+  other.textContent = "Other Countries - USD 10";
+
+  countrySelect.appendChild(other);
 }
 
+// Automatically detect customer's country.
 async function detectCountry() {
-try {
-const response = await fetch("https://ipapi.co/json/");
-if (!response.ok) throw new Error("Detection failed");
+  try {
+    const response = await fetch("https://ipapi.co/json/");
+
+    if (!response.ok) {
+      throw new Error("Country detection failed.");
+    }
 
     const data = await response.json();
+
     return data.country_code || null;
-} catch {
+
+  } catch (error) {
+    console.error(error);
     return null;
+  }
 }
 
-}
-
-// ===================================
-// COUNTRY SELECTION
-// ===================================
-
+// Manual country selection.
 manualButton.addEventListener("click", () => {
-selectBox.style.display = "block";
+  selectBox.style.display = "block";
 });
 
 countrySelect.addEventListener("change", function() {
-if (this.value) updatePrices(this.value);
+  if (this.value) {
+    updatePrices(this.value);
+  }
 });
 
 // ===================================
@@ -141,71 +157,72 @@ if (this.value) updatePrices(this.value);
 // ===================================
 
 async function buyBook(bookId, button) {
-const countryCode =
-localStorage.getItem("selectedCountry") || "OTHER";
+  const selectedCountry =
+    localStorage.getItem("selectedCountry") || "OTHER";
 
-if (!books[bookId]) {
-    alert("Invalid book selected.");
+  // Worker expects a two-letter country code.
+  // ZZ represents an unlisted country.
+  const countryCode =
+    selectedCountry === "OTHER" ? "ZZ" : selectedCountry;
+
+  if (!books[bookId]) {
+    alert("Invalid ebook selected.");
     return;
-}
+  }
 
-const originalText = button.textContent;
+  const originalText = button.textContent;
 
-button.disabled = true;
-button.textContent = "Creating secure payment...";
+  button.disabled = true;
+  button.textContent = "Creating secure payment...";
 
-try {
+  try {
     const response = await fetch(
-        "/api/create-payment",
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                countryCode,
-                bookId
-            })
-        }
+      "/api/create-payment",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          countryCode,
+          bookId
+        })
+      }
     );
 
     const data = await response.json();
 
     if (!response.ok || !data.success) {
-        throw new Error(
-            data.error || "Payment could not be created."
-        );
+      throw new Error(
+        data.error || "Payment could not be created."
+      );
     }
 
     if (!data.approvalUrl) {
-        throw new Error("Checkout link unavailable.");
+      throw new Error("Checkout link unavailable.");
     }
 
     window.location.href = data.approvalUrl;
 
-} catch (error) {
+  } catch (error) {
     alert(error.message);
+
     button.disabled = false;
     button.textContent = originalText;
+  }
 }
 
-}
-
-// ===================================
-// CONNECT BUY BUTTONS
-// ===================================
-
+// Connect all Buy Now buttons.
 document.querySelectorAll(".buy-button").forEach(button => {
-button.addEventListener("click", function() {
-let bookId = this.dataset.book;
+  button.addEventListener("click", function() {
+    let bookId = this.dataset.book;
 
     if (bookId === "attraction") {
-        bookId = "attraction-formula";
+      bookId = "attraction-formula";
     }
 
     buyBook(bookId, this);
-});
-
+  });
 });
 
 // ===================================
@@ -213,33 +230,33 @@ let bookId = this.dataset.book;
 // ===================================
 
 async function initializeStore() {
-populateCountries();
-updatePrices("OTHER");
+  populateCountries();
 
-const savedCountry =
+  const savedCountry =
     localStorage.getItem("selectedCountry");
 
-if (
+  if (
     savedCountry &&
     (countryPrices[savedCountry] || savedCountry === "OTHER")
-) {
+  ) {
     countrySelect.value = savedCountry;
     updatePrices(savedCountry);
     return;
-}
+  }
 
-const detectedCountry = await detectCountry();
+  const detectedCountry = await detectCountry();
 
-if (detectedCountry && countryPrices[detectedCountry]) {
+  if (detectedCountry && countryPrices[detectedCountry]) {
     countrySelect.value = detectedCountry;
     updatePrices(detectedCountry);
-} else {
+  } else {
     updatePrices("OTHER");
-    currencyMessage.textContent =
-        "Please select your country manually.";
-    selectBox.style.display = "block";
-}
 
+    currencyMessage.textContent =
+      "Please select your country manually.";
+
+    selectBox.style.display = "block";
+  }
 }
 
 initializeStore();
