@@ -5,51 +5,58 @@ const BOOKS = {
   "power-within": "The Power Is Within"
 };
 
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
+const json = (data, status = 200) => {
+  return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json" }
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store"
+    }
   });
+};
+
+const SUPABASE_HEADERS = (env) => ({
+  apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+  Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+  "Content-Type": "application/json"
+});
 
 async function createPayment(request, env) {
-  let orderId;
+  let orderId = null;
 
   try {
-    // CHECK SECRETS
+    // Check required configuration
     if (
       !env.SUPABASE_URL ||
       !env.SUPABASE_SERVICE_ROLE_KEY ||
       !env.CLEARQO_API_KEY
     ) {
-      throw new Error("Missing Cloudflare environment secrets.");
+      throw new Error("A required server environment variable is missing.");
     }
 
-    // READ BOOK
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+
     const body = await request.json();
     const bookId = body.bookId;
 
     if (!BOOKS[bookId]) {
       return json({
         success: false,
-        error: "Invalid book selected."
+        error: "Invalid ebook selected."
       }, 400);
     }
 
     orderId = crypto.randomUUID();
 
-    const supabaseHeaders = {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-      "Content-Type": "application/json",
-      Prefer: "return=representation"
-    };
-
-    // CREATE PENDING PURCHASE
+    // Create pending purchase in Supabase
     const purchaseResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/ebook_purchases`,
+      `${supabaseUrl}/rest/v1/ebook_purchases`,
       {
         method: "POST",
-        headers: supabaseHeaders,
+        headers: {
+          ...SUPABASE_HEADERS(env),
+          Prefer: "return=representation"
+        },
         body: JSON.stringify({
           order_id: orderId,
           book_id: bookId,
@@ -64,19 +71,17 @@ async function createPayment(request, env) {
       const details = await purchaseResponse.text();
 
       console.error(
-        "SUPABASE ERROR:",
+        "SUPABASE INSERT ERROR:",
         purchaseResponse.status,
         details
       );
 
-      return json({
-        success: false,
-        error: "Supabase database error",
-        details
-      }, 500);
+      throw new Error(
+        `Supabase insert failed (${purchaseResponse.status}): ${details}`
+      );
     }
 
-    // CREATE CLEARQO INVOICE
+    // Create ClearQo invoice
     const siteUrl = new URL(request.url).origin;
 
     const invoiceResponse = await fetch(
@@ -106,40 +111,23 @@ async function createPayment(request, env) {
     try {
       invoice = JSON.parse(invoiceText);
     } catch {
-      invoice = null;
+      throw new Error(
+        "ClearQo returned an invalid response: " + invoiceText
+      );
     }
 
-    if (!invoiceResponse.ok || !invoice?.checkout_url) {
-      console.error(
-        "CLEARQO ERROR:",
-        invoiceResponse.status,
-        invoiceText
+    if (!invoiceResponse.ok || !invoice.checkout_url || !invoice.id) {
+      throw new Error(
+        "ClearQo invoice error: " + invoiceText
       );
-
-      await fetch(
-        `${env.SUPABASE_URL}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}`,
-        {
-          method: "PATCH",
-          headers: supabaseHeaders,
-          body: JSON.stringify({
-            payment_status: "failed"
-          })
-        }
-      );
-
-      return json({
-        success: false,
-        error: "ClearQo invoice creation failed",
-        details: invoiceText || "No response from ClearQo."
-      }, 502);
     }
 
-    // SAVE CLEARQO INVOICE ID
+    // Save ClearQo invoice ID in Supabase
     const updateResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}`,
+      `${supabaseUrl}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}`,
       {
         method: "PATCH",
-        headers: supabaseHeaders,
+        headers: SUPABASE_HEADERS(env),
         body: JSON.stringify({
           clearqo_invoice_id: invoice.id
         })
@@ -149,13 +137,9 @@ async function createPayment(request, env) {
     if (!updateResponse.ok) {
       const details = await updateResponse.text();
 
-      console.error("DATABASE UPDATE ERROR:", details);
-
-      return json({
-        success: false,
-        error: "Could not save invoice reference.",
-        details
-      }, 500);
+      throw new Error(
+        "Could not save invoice ID: " + details
+      );
     }
 
     return json({
@@ -174,19 +158,25 @@ async function createPayment(request, env) {
 }
 
 
-// VERIFY CLEARQO WEBHOOK
 async function verifyWebhook(request, env) {
   try {
+    if (
+      !env.CLEARQO_WEBHOOK_SECRET ||
+      !env.CLEARQO_API_KEY ||
+      !env.SUPABASE_URL ||
+      !env.SUPABASE_SERVICE_ROLE_KEY
+    ) {
+      throw new Error("Webhook configuration is incomplete.");
+    }
+
     const rawBody = await request.text();
 
     const signature = request.headers.get(
       "X-Clearqo-Signature"
     );
 
-    if (!signature || !env.CLEARQO_WEBHOOK_SECRET) {
-      return new Response("Missing webhook signature or secret", {
-        status: 400
-      });
+    if (!signature) {
+      return new Response("Missing signature", { status: 400 });
     }
 
     const parts = Object.fromEntries(
@@ -207,13 +197,13 @@ async function verifyWebhook(request, env) {
       !timestamp ||
       !received ||
       !/^[a-f0-9]{64}$/i.test(received) ||
+      !/^\d+$/.test(timestamp) ||
       Math.abs(Date.now() / 1000 - Number(timestamp)) > 300
     ) {
-      return new Response("Invalid webhook signature", {
-        status: 401
-      });
+      return new Response("Invalid signature", { status: 401 });
     }
 
+    // Verify HMAC SHA-256 signature
     const encoder = new TextEncoder();
 
     const key = await crypto.subtle.importKey(
@@ -230,12 +220,14 @@ async function verifyWebhook(request, env) {
     const signatureBytes = await crypto.subtle.sign(
       "HMAC",
       key,
-      encoder.encode(`${timestamp}.${rawBody}`)
+      encoder.encode(timestamp + "." + rawBody)
     );
 
     const expected = Array.from(
       new Uint8Array(signatureBytes)
-    ).map(b => b.toString(16).padStart(2, "0")).join("");
+    )
+      .map(byte => byte.toString(16).padStart(2, "0"))
+      .join("");
 
     const a = encoder.encode(expected);
     const b = encoder.encode(received.toLowerCase());
@@ -247,9 +239,7 @@ async function verifyWebhook(request, env) {
     }
 
     if (difference !== 0) {
-      return new Response("Invalid signature", {
-        status: 401
-      });
+      return new Response("Invalid signature", { status: 401 });
     }
 
     const event = JSON.parse(rawBody);
@@ -262,12 +252,12 @@ async function verifyWebhook(request, env) {
     const orderId = event.data?.order_id;
 
     if (!invoiceId || !orderId) {
-      return new Response("Missing invoice details", {
+      return new Response("Missing invoice information", {
         status: 400
       });
     }
 
-    // VERIFY PAYMENT DIRECTLY WITH CLEARQO
+    // Verify payment directly with ClearQo
     const invoiceResponse = await fetch(
       `https://clearqo.com/wp-json/clearqo/v1/invoices/${encodeURIComponent(invoiceId)}`,
       {
@@ -278,7 +268,7 @@ async function verifyWebhook(request, env) {
     );
 
     if (!invoiceResponse.ok) {
-      throw new Error("Could not verify invoice with ClearQo.");
+      throw new Error("Could not verify ClearQo invoice.");
     }
 
     const invoice = await invoiceResponse.json();
@@ -292,32 +282,34 @@ async function verifyWebhook(request, env) {
       });
     }
 
-    // MARK PURCHASE AS PAID
+    // Mark verified purchase as paid
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+
     const updateResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}&clearqo_invoice_id=eq.${encodeURIComponent(invoiceId)}&payment_status=eq.pending`,
+      `${supabaseUrl}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}&clearqo_invoice_id=eq.${encodeURIComponent(invoiceId)}&payment_status=eq.pending`,
       {
         method: "PATCH",
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-          Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-          "Content-Type": "application/json"
-        },
+        headers: SUPABASE_HEADERS(env),
         body: JSON.stringify({
           payment_status: "paid",
           txid: invoice.txid || null,
-          paid_at: new Date().toISOString()
+          paid_at: invoice.paid_at || new Date().toISOString()
         })
       }
     );
 
     if (!updateResponse.ok) {
-      throw new Error("Could not update purchase in Supabase.");
+      const details = await updateResponse.text();
+
+      throw new Error(
+        "Supabase payment update failed: " + details
+      );
     }
 
     return json({ success: true });
 
   } catch (error) {
-    console.error("WEBHOOK ERROR:", error.message);
+    console.error("CLEARQO WEBHOOK ERROR:", error.message);
 
     return new Response("Webhook processing failed", {
       status: 500
@@ -326,7 +318,6 @@ async function verifyWebhook(request, env) {
 }
 
 
-// MAIN WORKER
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
