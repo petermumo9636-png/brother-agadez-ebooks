@@ -3,49 +3,52 @@
 // COUNTRY, PRICING AND CLEARQO SYSTEM
 // ===================================
 
+// Country names and currency information.
+// Actual prices come from the Worker API.
+
 const countryPrices = {
-  KE: ["Kenya", "KES", 100],
-  UG: ["Uganda", "UGX", 3342.98],
-  BI: ["Burundi", "BIF", 2306.75],
-  TZ: ["Tanzania", "TZS", 2114.53],
-  NG: ["Nigeria", "NGN", 1150.75],
-  KM: ["Comoros", "KMF", 354.27],
-  LS: ["Lesotho", "LSL", 13.61],
+  KE: ["Kenya", "KES"],
+  UG: ["Uganda", "UGX"],
+  BI: ["Burundi", "BIF"],
+  TZ: ["Tanzania", "TZS"],
+  NG: ["Nigeria", "NGN"],
+  KM: ["Comoros", "KMF"],
+  LS: ["Lesotho", "LSL"],
 
-  US: ["United States", "USD", 10],
-  GB: ["United Kingdom", "GBP", 10.60],
-  DE: ["Germany", "EUR", 10.72],
-  FR: ["France", "EUR", 10.72],
-  IT: ["Italy", "EUR", 10.72],
-  ES: ["Spain", "EUR", 10.72],
-  SG: ["Singapore", "SGD", 10],
-  CA: ["Canada", "CAD", 10.11],
-  AU: ["Australia", "AUD", 10.19],
-  CN: ["China", "CNY", 18.15],
-  JP: ["Japan", "JPY", 200.73],
+  US: ["United States", "USD"],
+  GB: ["United Kingdom", "GBP"],
+  DE: ["Germany", "EUR"],
+  FR: ["France", "EUR"],
+  IT: ["Italy", "EUR"],
+  ES: ["Spain", "EUR"],
+  SG: ["Singapore", "SGD"],
+  CA: ["Canada", "CAD"],
+  AU: ["Australia", "AUD"],
+  CN: ["China", "CNY"],
+  JP: ["Japan", "JPY"],
 
-  LA: ["Laos", "LAK", 17409.68],
-  UZ: ["Uzbekistan", "UZS", 9386.91],
-  KH: ["Cambodia", "KHR", 3124.39],
-  KR: ["South Korea", "KRW", 1035.35],
-  KZ: ["Kazakhstan", "KZT", 358.84],
-  LK: ["Sri Lanka", "LKR", 256.29],
-  IN: ["India", "INR", 90.85],
-  KG: ["Kyrgyzstan", "KGS", 67.24],
-  TR: ["Turkey", "TRY", 39.34],
-  UA: ["Ukraine", "UAH", 34.86],
-  UY: ["Uruguay", "UYU", 32.03],
-  TW: ["Taiwan", "TWD", 25.37],
-  MX: ["Mexico", "MXN", 15.24],
-  BO: ["Bolivia", "BOB", 10.13],
-  TT: ["Trinidad and Tobago", "TTD", 5.22],
-  BR: ["Brazil", "BRL", 9.39],
-  BA: ["Bosnia and Herzegovina", "BAM", 8.10],
-  BG: ["Bulgaria", "BGN", 5],
-  AZ: ["Azerbaijan", "AZN", 5.30],
-  BN: ["Brunei", "BND", 9],
-  BH: ["Bahrain", "BHD", 10],
-  KW: ["Kuwait", "KWD", 10]
+  LA: ["Laos", "LAK"],
+  UZ: ["Uzbekistan", "UZS"],
+  KH: ["Cambodia", "KHR"],
+  KR: ["South Korea", "KRW"],
+  KZ: ["Kazakhstan", "KZT"],
+  LK: ["Sri Lanka", "LKR"],
+  IN: ["India", "INR"],
+  KG: ["Kyrgyzstan", "KGS"],
+  TR: ["Turkey", "TRY"],
+  UA: ["Ukraine", "UAH"],
+  UY: ["Uruguay", "UYU"],
+  TW: ["Taiwan", "TWD"],
+  MX: ["Mexico", "MXN"],
+  BO: ["Bolivia", "BOB"],
+  TT: ["Trinidad and Tobago", "TTD"],
+  BR: ["Brazil", "BRL"],
+  BA: ["Bosnia and Herzegovina", "BAM"],
+  BG: ["Bulgaria", "BGN"],
+  AZ: ["Azerbaijan", "AZN"],
+  BN: ["Brunei", "BND"],
+  BH: ["Bahrain", "BHD"],
+  KW: ["Kuwait", "KWD"]
 };
 
 const books = {
@@ -60,50 +63,121 @@ const manualButton = document.getElementById("manualCountryBtn");
 const selectBox = document.getElementById("countrySelectBox");
 const currencyMessage = document.getElementById("currencyMessage");
 
-// Display the exact agreed local price.
+// ===================================
+// PRICE FORMATTING
+// ===================================
+
 function formatPrice(amount, currency) {
   try {
     return new Intl.NumberFormat("en", {
       style: "currency",
-      currency,
-      maximumFractionDigits: 2
+      currency: currency
     }).format(amount);
   } catch {
-    return currency + " " + amount.toFixed(2);
+    return currency + " " + amount;
   }
 }
 
-// Update all displayed ebook prices.
-function updatePrices(countryCode) {
-  const country = countryPrices[countryCode] ||
-    ["Other Countries", "USD", 10];
+// ===================================
+// GET PRICE FROM WORKER
+// ===================================
 
-  const formattedPrice = formatPrice(
-    country[2],
-    country[1]
+async function getCountryPrice(countryCode) {
+  const code =
+    countryPrices[countryCode] ? countryCode : "ZZ";
+
+  const response = await fetch(
+    `/api/price?country=${encodeURIComponent(code)}`,
+    {
+      method: "GET",
+      cache: "no-store"
+    }
   );
 
+  const data = await response.json();
+
+  if (!response.ok || !data.success) {
+    throw new Error(
+      data.error || "Could not retrieve ebook price."
+    );
+  }
+
+  return data;
+}
+
+// ===================================
+// UPDATE DISPLAYED PRICES
+// ===================================
+
+async function updatePrices(countryCode) {
+  const code =
+    countryPrices[countryCode] ? countryCode : "OTHER";
+
+  localStorage.setItem("selectedCountry", code);
+
   document.querySelectorAll(".price").forEach(price => {
-    price.textContent = formattedPrice;
+    price.textContent = "Loading price...";
   });
 
   currencyMessage.textContent =
-    "Your selected country: " + country[0];
+    "Checking your country's price...";
 
-  localStorage.setItem(
-    "selectedCountry",
-    countryPrices[countryCode] ? countryCode : "OTHER"
-  );
+  try {
+    const price = await getCountryPrice(
+      code === "OTHER" ? "ZZ" : code
+    );
+
+    const localFormatted = formatPrice(
+      price.localAmount,
+      price.localCurrency
+    );
+
+    const usdFormatted = formatPrice(
+      price.usdAmount,
+      "USD"
+    );
+
+    document.querySelectorAll(".price").forEach(element => {
+      element.textContent =
+        `${localFormatted} (${usdFormatted})`;
+    });
+
+    currencyMessage.textContent =
+      code === "OTHER"
+        ? "Other Countries: " + usdFormatted
+        : "Your selected country: " +
+          countryPrices[code][0] +
+          " | " +
+          localFormatted +
+          " (approximately " +
+          usdFormatted +
+          ")";
+
+  } catch (error) {
+    console.error("PRICE DISPLAY ERROR:", error);
+
+    document.querySelectorAll(".price").forEach(element => {
+      element.textContent = "Price temporarily unavailable";
+    });
+
+    currencyMessage.textContent =
+      "Unable to retrieve price. Please try again.";
+  }
 }
 
-// Populate country dropdown.
+// ===================================
+// POPULATE COUNTRY DROPDOWN
+// ===================================
+
 function populateCountries() {
   countrySelect.innerHTML =
     '<option value="">Select your country</option>';
 
   Object.keys(countryPrices)
     .sort((a, b) =>
-      countryPrices[a][0].localeCompare(countryPrices[b][0])
+      countryPrices[a][0].localeCompare(
+        countryPrices[b][0]
+      )
     )
     .forEach(code => {
       const option = document.createElement("option");
@@ -122,10 +196,15 @@ function populateCountries() {
   countrySelect.appendChild(other);
 }
 
-// Automatically detect customer's country.
+// ===================================
+// AUTOMATIC COUNTRY DETECTION
+// ===================================
+
 async function detectCountry() {
   try {
-    const response = await fetch("https://ipapi.co/json/");
+    const response = await fetch(
+      "https://ipapi.co/json/"
+    );
 
     if (!response.ok) {
       throw new Error("Country detection failed.");
@@ -141,7 +220,10 @@ async function detectCountry() {
   }
 }
 
-// Manual country selection.
+// ===================================
+// MANUAL COUNTRY SELECTION
+// ===================================
+
 manualButton.addEventListener("click", () => {
   selectBox.style.display = "block";
 });
@@ -160,10 +242,10 @@ async function buyBook(bookId, button) {
   const selectedCountry =
     localStorage.getItem("selectedCountry") || "OTHER";
 
-  // Worker expects a two-letter country code.
-  // ZZ represents an unlisted country.
   const countryCode =
-    selectedCountry === "OTHER" ? "ZZ" : selectedCountry;
+    selectedCountry === "OTHER"
+      ? "ZZ"
+      : selectedCountry;
 
   if (!books[bookId]) {
     alert("Invalid ebook selected.");
@@ -202,6 +284,14 @@ async function buyBook(bookId, button) {
       throw new Error("Checkout link unavailable.");
     }
 
+    // Check that the returned amount is valid.
+    if (
+      typeof data.amount !== "number" ||
+      data.amount < 1
+    ) {
+      throw new Error("Invalid payment amount.");
+    }
+
     window.location.href = data.approvalUrl;
 
   } catch (error) {
@@ -212,7 +302,10 @@ async function buyBook(bookId, button) {
   }
 }
 
-// Connect all Buy Now buttons.
+// ===================================
+// CONNECT BUY NOW BUTTONS
+// ===================================
+
 document.querySelectorAll(".buy-button").forEach(button => {
   button.addEventListener("click", function() {
     let bookId = this.dataset.book;
@@ -237,20 +330,32 @@ async function initializeStore() {
 
   if (
     savedCountry &&
-    (countryPrices[savedCountry] || savedCountry === "OTHER")
+    (
+      countryPrices[savedCountry] ||
+      savedCountry === "OTHER"
+    )
   ) {
     countrySelect.value = savedCountry;
-    updatePrices(savedCountry);
+
+    await updatePrices(savedCountry);
+
     return;
   }
 
   const detectedCountry = await detectCountry();
 
-  if (detectedCountry && countryPrices[detectedCountry]) {
+  if (
+    detectedCountry &&
+    countryPrices[detectedCountry]
+  ) {
     countrySelect.value = detectedCountry;
-    updatePrices(detectedCountry);
+
+    await updatePrices(detectedCountry);
+
   } else {
-    updatePrices("OTHER");
+    countrySelect.value = "OTHER";
+
+    await updatePrices("OTHER");
 
     currencyMessage.textContent =
       "Please select your country manually.";
