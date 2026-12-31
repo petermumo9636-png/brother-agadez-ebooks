@@ -1,3 +1,8 @@
+// ============================================
+// BROTHER AGADEZ EBOOKS
+// CLEARQO + SUPABASE PAYMENT SYSTEM
+// ============================================
+
 const BOOKS = {
   "better-man": "From a Man to a Better Man",
   "attraction-formula": "Attraction Formula",
@@ -5,146 +10,89 @@ const BOOKS = {
   "power-within": "The Power Is Within"
 };
 
-// Exact local prices supplied by the website owner.
-// Countries not listed here pay $10 USD.
+// ============================================
+// COUNTRY PRICES IN USD
+// ============================================
+
 const COUNTRY_PRICES = {
-  KE: ["KES", 100],
-  UG: ["UGX", 3342.98],
-  BI: ["BIF", 2306.75],
-  TZ: ["TZS", 2114.53],
-  NG: ["NGN", 1150.75],
-  KM: ["KMF", 354.27],
-  LS: ["LSL", 13.61],
+  KE: 1,
+  UG: 1,
+  BI: 1,
+  TZ: 1,
+  NG: 1,
+  KM: 1,
+  LS: 1,
 
-  US: ["USD", 10],
-  GB: ["GBP", 10.60],
-  DE: ["EUR", 10.72],
-  FR: ["EUR", 10.72],
-  IT: ["EUR", 10.72],
-  ES: ["EUR", 10.72],
-  SG: ["SGD", 10],
-  CA: ["CAD", 10.11],
-  AU: ["AUD", 10.19],
-  CN: ["CNY", 18.15],
-  JP: ["JPY", 200.73],
-
-  LA: ["LAK", 17409.68],
-  UZ: ["UZS", 9386.91],
-  KH: ["KHR", 3124.39],
-  KR: ["KRW", 1035.35],
-  KZ: ["KZT", 358.84],
-  LK: ["LKR", 256.29],
-  IN: ["INR", 90.85],
-  KG: ["KGS", 67.24],
-  TR: ["TRY", 39.34],
-  UA: ["UAH", 34.86],
-  UY: ["UYU", 32.03],
-  TW: ["TWD", 25.37],
-  MX: ["MXN", 15.24],
-  BO: ["BOB", 10.13],
-  TT: ["TTD", 5.22],
-  BR: ["BRL", 9.39],
-  BA: ["BAM", 8.10],
-  BG: ["BGN", 5],
-  AZ: ["AZN", 5.30],
-  BN: ["BND", 9],
-  BH: ["BHD", 10],
-  KW: ["KWD", 10]
+  US: 10,
+  GB: 10,
+  DE: 10,
+  FR: 10,
+  IT: 10,
+  ES: 10,
+  SG: 10,
+  CA: 10,
+  AU: 10,
+  CN: 10,
+  JP: 10,
+  LA: 10,
+  UZ: 10,
+  KH: 10,
+  KR: 10,
+  KZ: 10,
+  LK: 10,
+  IN: 10,
+  KG: 10,
+  TR: 10,
+  UA: 10,
+  UY: 10,
+  TW: 10,
+  MX: 10,
+  BO: 10,
+  TT: 10,
+  BR: 10,
+  BA: 10,
+  BG: 10,
+  AZ: 10,
+  BN: 10,
+  BH: 10,
+  KW: 10
 };
 
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
+// ============================================
+// HELPERS
+// ============================================
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": "no-store"
     }
   });
-
-const SUPABASE_HEADERS = env => ({
-  apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-  Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-  "Content-Type": "application/json"
-});
-
-// Get daily exchange rates.
-// The API returns how much local currency equals 1 USD.
-async function getExchangeRates() {
-  const response = await fetch(
-    "https://open.er-api.com/v6/latest/USD",
-    {
-      cf: {
-        cacheTtl: 3600,
-        cacheEverything: true
-      }
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("Exchange rate service is unavailable.");
-  }
-
-  const data = await response.json();
-
-  if (
-    data.result !== "success" ||
-    !data.rates ||
-    !data.rates.USD
-  ) {
-    throw new Error("Invalid exchange rate response.");
-  }
-
-  return data.rates;
 }
 
-async function getCustomerPrice(countryCode) {
-  const selected = COUNTRY_PRICES[countryCode];
-
-  // Unlisted countries pay $10 USD.
-  if (!selected) {
-    return {
-      countryCode,
-      currency: "USD",
-      localAmount: 10,
-      usdAmount: 10
-    };
-  }
-
-  const [currency, localAmount] = selected;
-
-  if (currency === "USD") {
-    return {
-      countryCode,
-      currency,
-      localAmount,
-      usdAmount: localAmount
-    };
-  }
-
-  const rates = await getExchangeRates();
-  const rate = rates[currency];
-
-  if (!rate || !Number.isFinite(rate) || rate <= 0) {
-    throw new Error(
-      `Exchange rate unavailable for ${currency}.`
-    );
-  }
-
-  const usdAmount = Math.ceil(
-    (localAmount / rate) * 100
-  ) / 100;
-
-  if (!Number.isFinite(usdAmount) || usdAmount < 0.01) {
-    throw new Error("Invalid converted payment amount.");
-  }
-
+function supabaseHeaders(env) {
   return {
-    countryCode,
-    currency,
-    localAmount,
-    usdAmount
+    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+    Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+    "Content-Type": "application/json"
   };
 }
+
+function getCountryPrice(countryCode) {
+  const code = String(countryCode || "OTHER").toUpperCase();
+
+  return {
+    countryCode: COUNTRY_PRICES[code] ? code : "OTHER",
+    amount: COUNTRY_PRICES[code] || 10,
+    currency: "USD"
+  };
+}
+
+// ============================================
+// CREATE PAYMENT
+// ============================================
 
 async function createPayment(request, env) {
   try {
@@ -153,16 +101,13 @@ async function createPayment(request, env) {
       !env.SUPABASE_SERVICE_ROLE_KEY ||
       !env.CLEARQO_API_KEY
     ) {
-      throw new Error(
-        "A required server environment variable is missing."
-      );
+      throw new Error("Payment configuration is incomplete.");
     }
 
     const body = await request.json();
 
     const bookId = body.bookId;
 
-    // Validate ebook.
     if (!BOOKS[bookId]) {
       return json({
         success: false,
@@ -170,39 +115,31 @@ async function createPayment(request, env) {
       }, 400);
     }
 
-    // Validate country code.
-    const countryCode = String(
-      body.countryCode || "US"
-    ).toUpperCase();
+    // Get trusted server-side price
+    const price = getCountryPrice(body.countryCode);
 
-    if (!/^[A-Z]{2}$/.test(countryCode)) {
-      return json({
-        success: false,
-        error: "Invalid country code."
-      }, 400);
-    }
-
-    // Calculate the trusted server-side price.
-    const price = await getCustomerPrice(countryCode);
-
-    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
     const orderId = crypto.randomUUID();
 
-    // Create pending Supabase purchase.
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+
+    // ========================================
+    // SAVE PENDING PURCHASE
+    // ========================================
+
     const purchaseResponse = await fetch(
       `${supabaseUrl}/rest/v1/ebook_purchases`,
       {
         method: "POST",
         headers: {
-          ...SUPABASE_HEADERS(env),
+          ...supabaseHeaders(env),
           Prefer: "return=representation"
         },
         body: JSON.stringify({
           order_id: orderId,
           book_id: bookId,
           country_code: price.countryCode,
-          currency: "USD",
-          amount: price.usdAmount,
+          currency: price.currency,
+          amount: price.amount,
           payment_status: "pending"
         })
       }
@@ -211,18 +148,17 @@ async function createPayment(request, env) {
     if (!purchaseResponse.ok) {
       const details = await purchaseResponse.text();
 
-      console.error(
-        "SUPABASE INSERT ERROR:",
-        purchaseResponse.status,
-        details
-      );
+      console.error("SUPABASE INSERT ERROR:", details);
 
       throw new Error(
-        "Could not save purchase information."
+        "Could not save purchase. Please try again."
       );
     }
 
-    // Create ClearQo invoice in USD.
+    // ========================================
+    // CREATE CLEARQO INVOICE
+    // ========================================
+
     const siteUrl = new URL(request.url).origin;
 
     const invoiceResponse = await fetch(
@@ -234,13 +170,19 @@ async function createPayment(request, env) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          amount: price.usdAmount.toFixed(2),
+          amount: price.amount.toFixed(2),
           currency: "USD",
           order_id: orderId,
           description: BOOKS[bookId],
-          success_url: `${siteUrl}/payment-success.html`,
-          cancel_url: `${siteUrl}/payment-cancelled.html`,
-          webhook_url: `${siteUrl}/api/clearqo-webhook`
+
+          success_url:
+            `${siteUrl}/payment-success.html`,
+
+          cancel_url:
+            `${siteUrl}/payment-cancelled.html`,
+
+          webhook_url:
+            `${siteUrl}/api/clearqo-webhook`
         })
       }
     );
@@ -252,7 +194,9 @@ async function createPayment(request, env) {
     try {
       invoice = JSON.parse(invoiceText);
     } catch {
-      throw new Error("ClearQo returned an invalid response.");
+      throw new Error(
+        "ClearQo returned an invalid response."
+      );
     }
 
     if (
@@ -261,15 +205,22 @@ async function createPayment(request, env) {
       !invoice.id
     ) {
       console.error("CLEARQO ERROR:", invoiceText);
-      throw new Error("Could not create ClearQo invoice.");
+
+      throw new Error(
+        invoice.message ||
+        "Could not create ClearQo invoice."
+      );
     }
 
-    // Save invoice ID in Supabase.
+    // ========================================
+    // SAVE CLEARQO INVOICE ID
+    // ========================================
+
     const updateResponse = await fetch(
       `${supabaseUrl}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}`,
       {
         method: "PATCH",
-        headers: SUPABASE_HEADERS(env),
+        headers: supabaseHeaders(env),
         body: JSON.stringify({
           clearqo_invoice_id: invoice.id
         })
@@ -277,21 +228,20 @@ async function createPayment(request, env) {
     );
 
     if (!updateResponse.ok) {
-      console.error(
-        "INVOICE SAVE ERROR:",
-        await updateResponse.text()
-      );
+      const details = await updateResponse.text();
 
-      throw new Error("Could not save invoice information.");
+      console.error("INVOICE SAVE ERROR:", details);
+
+      throw new Error(
+        "Could not save payment invoice."
+      );
     }
 
     return json({
       success: true,
       approvalUrl: invoice.checkout_url,
-      countryCode: price.countryCode,
-      localCurrency: price.currency,
-      localAmount: price.localAmount,
-      usdAmount: price.usdAmount
+      amount: price.amount,
+      currency: "USD"
     });
 
   } catch (error) {
@@ -302,10 +252,15 @@ async function createPayment(request, env) {
 
     return json({
       success: false,
-      error: error.message || "Payment creation failed."
+      error: error.message ||
+        "Payment creation failed."
     }, 500);
   }
 }
+
+// ============================================
+// VERIFY CLEARQO WEBHOOK
+// ============================================
 
 async function verifyWebhook(request, env) {
   try {
@@ -315,7 +270,9 @@ async function verifyWebhook(request, env) {
       !env.SUPABASE_URL ||
       !env.SUPABASE_SERVICE_ROLE_KEY
     ) {
-      throw new Error("Webhook configuration is incomplete.");
+      throw new Error(
+        "Webhook configuration is incomplete."
+      );
     }
 
     const rawBody = await request.text();
@@ -325,10 +282,15 @@ async function verifyWebhook(request, env) {
     );
 
     if (!signature) {
-      return new Response("Missing signature", {
-        status: 400
-      });
+      return new Response(
+        "Missing signature",
+        { status: 400 }
+      );
     }
+
+    // ========================================
+    // CHECK SIGNATURE
+    // ========================================
 
     const parts = Object.fromEntries(
       signature.split(",").map(part => {
@@ -349,11 +311,14 @@ async function verifyWebhook(request, env) {
       !received ||
       !/^[a-f0-9]{64}$/i.test(received) ||
       !/^\d+$/.test(timestamp) ||
-      Math.abs(Date.now() / 1000 - Number(timestamp)) > 300
+      Math.abs(
+        Date.now() / 1000 - Number(timestamp)
+      ) > 300
     ) {
-      return new Response("Invalid signature", {
-        status: 401
-      });
+      return new Response(
+        "Invalid signature",
+        { status: 401 }
+      );
     }
 
     const encoder = new TextEncoder();
@@ -378,7 +343,9 @@ async function verifyWebhook(request, env) {
     const expected = Array.from(
       new Uint8Array(signatureBytes)
     )
-      .map(byte => byte.toString(16).padStart(2, "0"))
+      .map(byte =>
+        byte.toString(16).padStart(2, "0")
+      )
       .join("");
 
     const a = encoder.encode(expected);
@@ -391,10 +358,15 @@ async function verifyWebhook(request, env) {
     }
 
     if (difference !== 0) {
-      return new Response("Invalid signature", {
-        status: 401
-      });
+      return new Response(
+        "Invalid signature",
+        { status: 401 }
+      );
     }
+
+    // ========================================
+    // READ EVENT
+    // ========================================
 
     const event = JSON.parse(rawBody);
 
@@ -406,12 +378,16 @@ async function verifyWebhook(request, env) {
     const orderId = event.data?.order_id;
 
     if (!invoiceId || !orderId) {
-      return new Response("Missing invoice information", {
-        status: 400
-      });
+      return new Response(
+        "Missing invoice information",
+        { status: 400 }
+      );
     }
 
-    // Verify payment directly with ClearQo.
+    // ========================================
+    // VERIFY PAYMENT WITH CLEARQO
+    // ========================================
+
     const invoiceResponse = await fetch(
       `https://clearqo.com/wp-json/clearqo/v1/invoices/${encodeURIComponent(invoiceId)}`,
       {
@@ -422,76 +398,106 @@ async function verifyWebhook(request, env) {
     );
 
     if (!invoiceResponse.ok) {
-      throw new Error("Could not verify ClearQo invoice.");
+      throw new Error(
+        "Could not verify ClearQo invoice."
+      );
     }
 
     const invoice = await invoiceResponse.json();
 
     if (
       invoice.status !== "paid" ||
-      invoice.order_id !== orderId ||
-      invoice.id !== invoiceId
+      invoice.order_id !== orderId
     ) {
-      return new Response("Payment not verified", {
-        status: 400
-      });
+      return new Response(
+        "Payment not verified",
+        { status: 400 }
+      );
     }
 
-    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+    // ========================================
+    // FIND ORIGINAL PURCHASE
+    // ========================================
 
-    // Check that this invoice belongs to the stored USD purchase.
-    const purchaseCheck = await fetch(
-      `${supabaseUrl}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}&clearqo_invoice_id=eq.${encodeURIComponent(invoiceId)}&payment_status=eq.pending&select=id,amount,currency`,
+    const supabaseUrl =
+      env.SUPABASE_URL.replace(/\/+$/, "");
+
+    const purchaseResponse = await fetch(
+      `${supabaseUrl}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}&select=order_id,amount,currency,payment_status,clearqo_invoice_id`,
       {
-        headers: SUPABASE_HEADERS(env)
+        headers: supabaseHeaders(env)
       }
     );
 
-    if (!purchaseCheck.ok) {
-      throw new Error("Could not verify stored purchase.");
+    if (!purchaseResponse.ok) {
+      throw new Error(
+        "Could not find original purchase."
+      );
     }
 
-    const purchases = await purchaseCheck.json();
+    const purchases = await purchaseResponse.json();
 
-    if (!Array.isArray(purchases) || purchases.length !== 1) {
-      return new Response("Purchase not found or already processed", {
-        status: 400
-      });
+    if (!purchases.length) {
+      return new Response(
+        "Purchase not found",
+        { status: 404 }
+      );
     }
 
     const purchase = purchases[0];
 
     if (
-      purchase.currency !== "USD" ||
-      Math.abs(
-        Number(purchase.amount) -
-        Number(invoice.price_amount)
-      ) > 0.001
+      purchase.clearqo_invoice_id !== invoiceId
     ) {
-      return new Response("Invoice amount mismatch", {
-        status: 400
+      return new Response(
+        "Invoice does not match purchase",
+        { status: 400 }
+      );
+    }
+
+    // ========================================
+    // MARK PURCHASE AS PAID
+    // ========================================
+
+    if (purchase.payment_status === "paid") {
+      return json({
+        success: true,
+        message: "Payment already confirmed."
       });
     }
 
-    // Mark verified purchase as paid.
     const updateResponse = await fetch(
       `${supabaseUrl}/rest/v1/ebook_purchases?order_id=eq.${encodeURIComponent(orderId)}&clearqo_invoice_id=eq.${encodeURIComponent(invoiceId)}&payment_status=eq.pending`,
       {
         method: "PATCH",
-        headers: SUPABASE_HEADERS(env),
+        headers: supabaseHeaders(env),
         body: JSON.stringify({
           payment_status: "paid",
           txid: invoice.txid || null,
-          paid_at: invoice.paid_at || new Date().toISOString()
+          paid_at:
+            invoice.paid_at ||
+            new Date().toISOString()
         })
       }
     );
 
     if (!updateResponse.ok) {
-      throw new Error("Supabase payment update failed.");
+      const details = await updateResponse.text();
+
+      console.error(
+        "SUPABASE UPDATE ERROR:",
+        details
+      );
+
+      throw new Error(
+        "Could not update payment status."
+      );
     }
 
-    return json({ success: true });
+    return json({
+      success: true,
+      message: "Payment verified successfully."
+    });
 
   } catch (error) {
     console.error(
@@ -499,11 +505,16 @@ async function verifyWebhook(request, env) {
       error.message
     );
 
-    return new Response("Webhook processing failed", {
-      status: 500
-    });
+    return new Response(
+      "Webhook processing failed",
+      { status: 500 }
+    );
   }
 }
+
+// ============================================
+// MAIN WORKER
+// ============================================
 
 export default {
   async fetch(request, env) {
@@ -511,9 +522,10 @@ export default {
 
     if (url.pathname === "/api/create-payment") {
       if (request.method !== "POST") {
-        return new Response("Method not allowed", {
-          status: 405
-        });
+        return new Response(
+          "Method not allowed",
+          { status: 405 }
+        );
       }
 
       return createPayment(request, env);
@@ -521,9 +533,10 @@ export default {
 
     if (url.pathname === "/api/clearqo-webhook") {
       if (request.method !== "POST") {
-        return new Response("Method not allowed", {
-          status: 405
-        });
+        return new Response(
+          "Method not allowed",
+          { status: 405 }
+        );
       }
 
       return verifyWebhook(request, env);
