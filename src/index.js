@@ -1,7 +1,7 @@
 // ============================================
 // BROTHER AGADEZ EBOOKS
-// CLEARQO + SUPABASE PAYMENT SYSTEM
-// LOCAL CURRENCY + USD PRICING
+// SECURE COUNTRY PRICING
+// CLEARQO + SUPABASE
 // ============================================
 
 const BOOKS = {
@@ -85,6 +85,24 @@ function supabaseHeaders(env) {
 }
 
 // ============================================
+// VERIFIED COUNTRY
+// CLOUDFLARE DETECTS COUNTRY FROM IP
+// ============================================
+
+function getVerifiedCountry(request) {
+  const code = request.cf?.country;
+
+  if (
+    typeof code === "string" &&
+    /^[A-Z]{2}$/.test(code.toUpperCase())
+  ) {
+    return code.toUpperCase();
+  }
+
+  return "OTHER";
+}
+
+// ============================================
 // EXCHANGE RATES
 // ============================================
 
@@ -121,10 +139,10 @@ async function getCountryPrice(countryCode) {
 
   const country = COUNTRY_PRICES[code];
 
-  // Countries without a special price pay $10 USD.
+  // Countries without special prices pay $10.
   if (!country) {
     return {
-      countryCode: "OTHER",
+      countryCode: code === "OTHER" ? "OTHER" : code,
       localCurrency: "USD",
       localAmount: 10,
       usdAmount: 10,
@@ -134,7 +152,6 @@ async function getCountryPrice(countryCode) {
 
   const [currency, originalAmount, decimals] = country;
 
-  // US dollar price.
   if (currency === "USD") {
     return {
       countryCode: code,
@@ -146,7 +163,6 @@ async function getCountryPrice(countryCode) {
   }
 
   const rates = await getExchangeRates();
-
   const rate = rates[currency];
 
   if (!rate || rate <= 0) {
@@ -157,23 +173,18 @@ async function getCountryPrice(countryCode) {
 
   let localAmount = originalAmount;
 
-  // Check whether the original local price is below $1.
-  let usdValue = localAmount / rate;
-
-  if (usdValue < 1) {
+  // Raise local price only if below $1.
+  if (localAmount / rate < 1) {
     const multiplier = Math.pow(10, decimals);
 
-    // Increase ONLY this country's local price.
     localAmount =
       Math.ceil(rate * multiplier) / multiplier;
 
-    // Ensure rounding never leaves it below $1.
     while (localAmount / rate < 1) {
       localAmount += 1 / multiplier;
     }
   }
 
-  // Calculate matching USD invoice amount.
   const usdAmount =
     Math.ceil((localAmount / rate) * 100) / 100;
 
@@ -211,7 +222,11 @@ async function createPayment(request, env) {
       }, 400);
     }
 
-    const price = await getCountryPrice(body.countryCode);
+    // IMPORTANT:
+    // Ignore customer-supplied countryCode.
+    const verifiedCountry = getVerifiedCountry(request);
+
+    const price = await getCountryPrice(verifiedCountry);
 
     const orderId = crypto.randomUUID();
 
@@ -339,7 +354,8 @@ async function createPayment(request, env) {
       amount: price.usdAmount,
       currency: "USD",
       localAmount: price.localAmount,
-      localCurrency: price.localCurrency
+      localCurrency: price.localCurrency,
+      countryCode: price.countryCode
     });
 
   } catch (error) {
@@ -357,16 +373,15 @@ async function createPayment(request, env) {
 }
 
 // ============================================
-// GET COUNTRY PRICE
+// GET VERIFIED COUNTRY PRICE
 // ============================================
 
 async function getPrice(request) {
   try {
-    const url = new URL(request.url);
+    // Ignore the country query parameter.
+    const verifiedCountry = getVerifiedCountry(request);
 
-    const countryCode = url.searchParams.get("country");
-
-    const price = await getCountryPrice(countryCode);
+    const price = await getCountryPrice(verifiedCountry);
 
     return json({
       success: true,
