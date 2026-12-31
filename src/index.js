@@ -1,6 +1,7 @@
 // ============================================
 // BROTHER AGADEZ EBOOKS
 // CLEARQO + SUPABASE PAYMENT SYSTEM
+// LOCAL CURRENCY + USD PRICING
 // ============================================
 
 const BOOKS = {
@@ -11,51 +12,54 @@ const BOOKS = {
 };
 
 // ============================================
-// COUNTRY PRICES IN USD
+// ORIGINAL LOCAL CURRENCY PRICES
 // ============================================
 
 const COUNTRY_PRICES = {
-  KE: 1,
-  UG: 1,
-  BI: 1,
-  TZ: 1,
-  NG: 1,
-  KM: 1,
-  LS: 1,
+  KE: ["KES", 131, 2],
 
-  US: 10,
-  GB: 10,
-  DE: 10,
-  FR: 10,
-  IT: 10,
-  ES: 10,
-  SG: 10,
-  CA: 10,
-  AU: 10,
-  CN: 10,
-  JP: 10,
-  LA: 10,
-  UZ: 10,
-  KH: 10,
-  KR: 10,
-  KZ: 10,
-  LK: 10,
-  IN: 10,
-  KG: 10,
-  TR: 10,
-  UA: 10,
-  UY: 10,
-  TW: 10,
-  MX: 10,
-  BO: 10,
-  TT: 10,
-  BR: 10,
-  BA: 10,
-  BG: 10,
-  AZ: 10,
-  BN: 10,
-  BH: 10,
-  KW: 10
+  UG: ["UGX", 3342.98, 0],
+  BI: ["BIF", 2306.75, 0],
+  TZ: ["TZS", 2114.53, 0],
+  NG: ["NGN", 1150.75, 2],
+  KM: ["KMF", 354.27, 0],
+  LS: ["LSL", 13.61, 2],
+
+  US: ["USD", 10, 2],
+
+  DE: ["EUR", 10.72, 2],
+  FR: ["EUR", 10.72, 2],
+  IT: ["EUR", 10.72, 2],
+  ES: ["EUR", 10.72, 2],
+
+  GB: ["GBP", 10.60, 2],
+  SG: ["SGD", 10, 2],
+  CA: ["CAD", 10.11, 2],
+  AU: ["AUD", 10.19, 2],
+  CN: ["CNY", 18.15, 2],
+  JP: ["JPY", 200.73, 0],
+  LA: ["LAK", 17409.68, 0],
+  UZ: ["UZS", 9386.91, 0],
+  KH: ["KHR", 3124.39, 0],
+  KR: ["KRW", 1035.35, 0],
+  KZ: ["KZT", 358.84, 0],
+  LK: ["LKR", 256.29, 2],
+  IN: ["INR", 90.85, 2],
+  KG: ["KGS", 67.24, 2],
+  TR: ["TRY", 39.34, 2],
+  UA: ["UAH", 34.86, 2],
+  UY: ["UYU", 32.03, 2],
+  TW: ["TWD", 25.37, 2],
+  MX: ["MXN", 15.24, 2],
+  BO: ["BOB", 10.13, 2],
+  TT: ["TTD", 5.22, 2],
+  BR: ["BRL", 9.39, 2],
+  BA: ["BAM", 8.10, 2],
+  BG: ["BGN", 5, 2],
+  AZ: ["AZN", 5.30, 2],
+  BN: ["BND", 9, 2],
+  BH: ["BHD", 10, 3],
+  KW: ["KWD", 10, 3]
 };
 
 // ============================================
@@ -80,12 +84,104 @@ function supabaseHeaders(env) {
   };
 }
 
-function getCountryPrice(countryCode) {
+// ============================================
+// EXCHANGE RATES
+// ============================================
+
+async function getExchangeRates() {
+  const response = await fetch(
+    "https://open.er-api.com/v6/latest/USD",
+    {
+      cf: {
+        cacheTtl: 3600,
+        cacheEverything: true
+      }
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Could not retrieve exchange rates.");
+  }
+
+  const data = await response.json();
+
+  if (data.result !== "success" || !data.rates) {
+    throw new Error("Invalid exchange rate response.");
+  }
+
+  return data.rates;
+}
+
+// ============================================
+// COUNTRY PRICE CALCULATION
+// ============================================
+
+async function getCountryPrice(countryCode) {
   const code = String(countryCode || "OTHER").toUpperCase();
 
+  const country = COUNTRY_PRICES[code];
+
+  // Countries without a special price pay $10 USD.
+  if (!country) {
+    return {
+      countryCode: "OTHER",
+      localCurrency: "USD",
+      localAmount: 10,
+      usdAmount: 10,
+      currency: "USD"
+    };
+  }
+
+  const [currency, originalAmount, decimals] = country;
+
+  // US dollar price.
+  if (currency === "USD") {
+    return {
+      countryCode: code,
+      localCurrency: currency,
+      localAmount: originalAmount,
+      usdAmount: originalAmount,
+      currency: "USD"
+    };
+  }
+
+  const rates = await getExchangeRates();
+
+  const rate = rates[currency];
+
+  if (!rate || rate <= 0) {
+    throw new Error(
+      `Exchange rate unavailable for ${currency}.`
+    );
+  }
+
+  let localAmount = originalAmount;
+
+  // Check whether the original local price is below $1.
+  let usdValue = localAmount / rate;
+
+  if (usdValue < 1) {
+    const multiplier = Math.pow(10, decimals);
+
+    // Increase ONLY this country's local price.
+    localAmount =
+      Math.ceil(rate * multiplier) / multiplier;
+
+    // Ensure rounding never leaves it below $1.
+    while (localAmount / rate < 1) {
+      localAmount += 1 / multiplier;
+    }
+  }
+
+  // Calculate matching USD invoice amount.
+  const usdAmount =
+    Math.ceil((localAmount / rate) * 100) / 100;
+
   return {
-    countryCode: COUNTRY_PRICES[code] ? code : "OTHER",
-    amount: COUNTRY_PRICES[code] || 10,
+    countryCode: code,
+    localCurrency: currency,
+    localAmount,
+    usdAmount,
     currency: "USD"
   };
 }
@@ -115,12 +211,12 @@ async function createPayment(request, env) {
       }, 400);
     }
 
-    // Get trusted server-side price
-    const price = getCountryPrice(body.countryCode);
+    const price = await getCountryPrice(body.countryCode);
 
     const orderId = crypto.randomUUID();
 
-    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, "");
+    const supabaseUrl =
+      env.SUPABASE_URL.replace(/\/+$/, "");
 
     // ========================================
     // SAVE PENDING PURCHASE
@@ -138,8 +234,8 @@ async function createPayment(request, env) {
           order_id: orderId,
           book_id: bookId,
           country_code: price.countryCode,
-          currency: price.currency,
-          amount: price.amount,
+          currency: "USD",
+          amount: price.usdAmount,
           payment_status: "pending"
         })
       }
@@ -170,7 +266,7 @@ async function createPayment(request, env) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          amount: price.amount.toFixed(2),
+          amount: price.usdAmount.toFixed(2),
           currency: "USD",
           order_id: orderId,
           description: BOOKS[bookId],
@@ -240,8 +336,10 @@ async function createPayment(request, env) {
     return json({
       success: true,
       approvalUrl: invoice.checkout_url,
-      amount: price.amount,
-      currency: "USD"
+      amount: price.usdAmount,
+      currency: "USD",
+      localAmount: price.localAmount,
+      localCurrency: price.localCurrency
     });
 
   } catch (error) {
@@ -254,6 +352,33 @@ async function createPayment(request, env) {
       success: false,
       error: error.message ||
         "Payment creation failed."
+    }, 500);
+  }
+}
+
+// ============================================
+// GET COUNTRY PRICE
+// ============================================
+
+async function getPrice(request) {
+  try {
+    const url = new URL(request.url);
+
+    const countryCode = url.searchParams.get("country");
+
+    const price = await getCountryPrice(countryCode);
+
+    return json({
+      success: true,
+      ...price
+    });
+
+  } catch (error) {
+    console.error("PRICE ERROR:", error.message);
+
+    return json({
+      success: false,
+      error: error.message
     }, 500);
   }
 }
@@ -287,10 +412,6 @@ async function verifyWebhook(request, env) {
         { status: 400 }
       );
     }
-
-    // ========================================
-    // CHECK SIGNATURE
-    // ========================================
 
     const parts = Object.fromEntries(
       signature.split(",").map(part => {
@@ -519,6 +640,17 @@ async function verifyWebhook(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/api/price") {
+      if (request.method !== "GET") {
+        return new Response(
+          "Method not allowed",
+          { status: 405 }
+        );
+      }
+
+      return getPrice(request);
+    }
 
     if (url.pathname === "/api/create-payment") {
       if (request.method !== "POST") {
